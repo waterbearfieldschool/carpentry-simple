@@ -22,7 +22,7 @@ end_h         = 12;    // overall height of the end pieces
 shoulder_gap  = 0.25;  // how far the end's shoulder sits above the side
 flat_w        = 2;     // flat left at the top of the end
 hole_drop     = 1;     // hole center, down from the top of the end
-handle_d      = 0.75;  // dowel diameter - ASSUMED, check the book
+handle_d      = 1;     // dowel diameter
 
 /* [Nails] */
 nail_edge = 0.375;     // nail distance from edges
@@ -376,7 +376,7 @@ module cut_table(s = 1.2) {
             label(str("Set the lowest side-into-end nail ", inch(nail_low),
                       " up, so it misses the end-into-bottom nails."), s * 0.82, h = "left");
         translate([0, -s * 3, 0])
-            label("* Dowel size is assumed. Drill the hole to match your dowel.", s * 0.82, h = "left");
+            label("* Dowels vary in size. Test the hole in scrap wood first.", s * 0.82, h = "left");
     }
 }
 

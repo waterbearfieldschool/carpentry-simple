@@ -19,7 +19,7 @@ shoot() {
 
 color() {  # <view> <width> <height> <camera>
     shoot "renders/$1.png" "$1" false "$2" "$3" "$4"
-    convert "renders/$1.png" -resize 50% "renders/$1.png"
+    convert "renders/$1.png" -scale 50% "renders/$1.png"
 }
 
 bw() {     # <view> <camera>   one letter page at 300 dpi
@@ -27,20 +27,20 @@ bw() {     # <view> <camera>   one letter page at 300 dpi
     shoot "$out" "$1" true 3300 2550 "$2"
     # The level step turns OpenSCAD's shaded white into paper white and
     # leaves only a light gray on faces turned away from the light.
-    convert "$out" -colorspace Gray -resize 50% -level 0%,70% \
+    convert "$out" -colorspace Gray -scale 50% -level 0%,70% \
         -units PixelsPerInch -density 300 "$out"
 }
 
 # Draw the views side by side, then build the PDFs from them.
 pids=()
-color assembled 1600 1000 12.3,3.5,3.9,65,0,25,60 & pids+=($!)
-color exploded  1600 1000 12,3.5,4.8,65,0,25,77   & pids+=($!)
+color assembled 1600 1000 12.3,3.5,4.7,65,0,25,60 & pids+=($!)
+color exploded  1600 1000 12,3.5,5.6,65,0,25,78   & pids+=($!)
 color cutplan   2000 1000 48,20.5,0,0,0,0,126     & pids+=($!)
 color sheet     2200 1700 47.1,38.4,0,0,0,0,220     & pids+=($!)
 bw sheet     47.1,38.4,0,0,0,0,220      & pids+=($!)
-bw assembled 12.3,3.5,3.9,65,0,25,75  & pids+=($!)
-bw exploded  12,3.5,4.8,65,0,25,81    & pids+=($!)
-bw cutplan   47.5,22.5,0,0,0,0,206    & pids+=($!)
+bw assembled 11.5,3.5,4.7,65,0,25,75  & pids+=($!)
+bw exploded  12,3.5,5.6,65,0,25,81    & pids+=($!)
+bw cutplan   47.5,24.3,0,0,0,0,206    & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done   # stops here if any view failed
 
 convert renders/sheet.png -level 0%,97% -units PixelsPerInch -density 200 renders/sheet.pdf

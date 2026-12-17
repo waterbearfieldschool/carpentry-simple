@@ -18,7 +18,7 @@ kerf      = 0.125;  // width of one saw cut
 
 /* [Box] */
 box_len       = 24;    // overall length (= side length)
-taper_h       = 4.5;   // corner mark: distance down from the top of the end
+end_h         = 12;    // overall height of the end pieces
 shoulder_gap  = 0.25;  // how far the end's shoulder sits above the side
 flat_w        = 2;     // flat left at the top of the end
 hole_drop     = 1;     // hole center, down from the top of the end
@@ -35,7 +35,7 @@ $fn = 48;
 
 // ---------- derived dimensions ----------
 shoulder_h = board_w + shoulder_gap;
-end_h      = shoulder_h + taper_h;
+taper_h    = end_h - shoulder_h;   // corner mark: distance down from the top of the end
 corner_in  = (board_w - flat_w) / 2;
 bottom_len = box_len - 2 * board_t;
 box_w      = board_w + 2 * board_t;
@@ -47,6 +47,7 @@ cuts = [["BOTTOM", bottom_len], ["SIDE", box_len], ["SIDE", box_len],
 function used(n) = n == 0 ? 0 : used(n - 1) + cuts[n - 1][1] + kerf;
 waste = stock_len - used(len(cuts));
 
+assert(taper_h > hole_drop, "end_h is too short for this board width");
 assert(corner_in > 0, "flat_w must be smaller than board_w");
 assert(waste >= 0, "stock_len is too short for all five pieces");
 
@@ -56,6 +57,8 @@ function frac(x) =
     let (n = round(x * 16), w = floor(n / 16), r = n % 16, g = gcd(r, 16))
     r == 0 ? str(w) : str(w == 0 ? "" : str(w, "-"), r / g, "/", 16 / g);
 function inch(x) = str(frac(x), "\"");
+// text-size multiples from an upright dimension line to the center of its label
+function side_gap(x) = 0.6 + 0.27 * len(inch(x));
 
 echo(str("SIDE    x2  ", inch(board_w), " x ", inch(box_len)));
 echo(str("BOTTOM  x1  ", inch(board_w), " x ", inch(bottom_len)));
@@ -217,7 +220,7 @@ module assembled(s = 0.9) {
         dim_label([box_len, box_w / 2, -2], [1.1, -0.8], box_w, s);
         translate([box_len, box_w + 1.8, 0]) rotate([90, 0, 90]) rotate(90)
             dim(end_h, 1.8, s, txt = "", ext2 = 1.8 + board_t + corner_in);
-        dim_label([box_len, box_w + 1.8, end_h / 2], [2.3, 0], end_h, s);
+        dim_label([box_len, box_w + 1.8, end_h / 2], [s * side_gap(end_h), 0], end_h, s);
         // handle callout
         translate([box_len * 0.45, box_w / 2, hole_z + handle_d / 2]) facing() {
             color(dimc) linear_extrude(th) square([s * dim_w, 1.7]);
@@ -295,8 +298,8 @@ module board_layout(s = 1.3) {
             for (k = [-board_w : 0.9 : waste]) translate([k, 0]) rotate(45) square([20, 0.1]);
         }
         outline() square([waste, board_w]);
-        translate([waste / 2, -1.2, 0]) label("waste", s * 0.8, c = faint);
-        translate([waste / 2, -2.6, 0]) label(inch(waste), s * 0.8, c = faint);
+        translate([0.5, board_w + 1, 0])
+            label(str("waste ", inch(waste)), s * 0.8, h = "left", c = faint);
     }
     translate([0, board_w + 2.2, 0]) dim(stock_len, -2.2, s, up = 1.1,
         txt = str("one 1x6 (actual ", inch(board_t), " x ", inch(board_w), "), ",
@@ -334,11 +337,11 @@ module end_template(s = 0.56) {
     // right: hole drop, then overall height
     translate([board_w + 0.9, hole_z]) rotate(90)
         dim(hole_drop, 0.9 + board_w / 2 - handle_d, s, up = -1.2, turn = -90);
-    translate([board_w + 2.9, 0]) rotate(90) dim(end_h, 2.9, s, up = -2.4, turn = -90);
+    translate([board_w + 2.9, 0]) rotate(90) dim(end_h, 2.9, s, up = -side_gap(end_h), turn = -90);
     translate([0, -0.9]) dim(board_w, 0.9, s, up = -1.1);
     // hole note, tucked beside the taper
     translate([board_w / 2, hole_z - 1.2, 2 * th])
-        label(str(inch(handle_d), " hole*"), s * 0.8);
+        label(str(inch(handle_d), " hole*"), s * 0.7);
 }
 
 module cut_table(s = 1.2) {
@@ -380,15 +383,15 @@ module cut_table(s = 1.2) {
 // Cut plan: x 0..96, y 0..43
 module cutplan() {
     translate([0, 33.5, 0]) board_layout();
-    translate([5, 2.5, 0]) scale([1.85, 1.85, 1]) end_template();
+    translate([5, 2.5, 0]) scale([1.7, 1.7, 1]) end_template();
     translate([34, 22, 0]) cut_table();
 }
 
-// The same drawings arranged to fill a letter page: x 0..96, y -5..50
+// The same drawings arranged to fill a letter page: x 0..96, y -5..53
 module cutplan_page() {
-    translate([0, 40, 0]) board_layout();
+    translate([0, 43.5, 0]) board_layout();
     translate([8, 0, 0]) scale([2.6, 2.6, 1]) end_template();
-    translate([39, 25, 0]) scale([0.95, 0.95, 1]) cut_table();
+    translate([39, 27, 0]) scale([0.95, 0.95, 1]) cut_table();
 }
 
 // Printable one-page sheet, x -6..102, y -4..80
@@ -398,8 +401,8 @@ module sheet() {
         label(str("Overall: ", inch(box_len), " long x ", inch(box_w), " wide x ",
                   inch(end_h), " high"), 1.4, h = "right");
     translate([0, 74.2, 0]) color(ink) linear_extrude(th) square([96, 0.15]);
-    translate([5, 55.5, 0]) scale(1.35) rotate([-iso[0], 0, 0]) rotate(-iso[2]) assembled();
-    translate([59.5, 56.5, 0]) scale(1.02) rotate([-iso[0], 0, 0]) rotate(-iso[2]) exploded();
+    translate([5, 54.5, 0]) scale(1.35) rotate([-iso[0], 0, 0]) rotate(-iso[2]) assembled();
+    translate([59.5, 55.5, 0]) scale(1.02) rotate([-iso[0], 0, 0]) rotate(-iso[2]) exploded();
     cutplan();
 }
 

@@ -3,7 +3,8 @@
 //
 // Pick a view in the Customizer, or on the command line:
 //   openscad -D 'view="exploded"' toolbox.scad
-// ./render.sh regenerates every image.
+// ./render.sh regenerates every image. 1x8/toolbox-1x8.scad reuses this
+// model with the book's original 1x8 dimensions.
 
 /* [View] */
 view = "assembled"; // [assembled, exploded, cutplan, sheet]
@@ -11,6 +12,7 @@ show_dims = true;
 bw = false;         // line-art style for black and white printing
 
 /* [Lumber - measure your actual board] */
+lumber    = "1x6";  // board name, used in labels
 board_w   = 5.5;    // actual width of the 1x6
 board_t   = 0.75;   // actual thickness of the 1x6
 stock_len = 96;     // length of the board you are cutting
@@ -236,13 +238,14 @@ module dashed(len, s) color(faint)
         rotate([0, 90, 0]) cylinder(d = s * 0.14, h = s * 0.55, $fn = 8);
 
 module exploded(s = 0.9) {
-    dx = 7.5; dy = 9; dz = 4.5;
+    // a wider board needs the front side pulled further out to keep the bottom in view
+    dx = 7.5; dy = 9 + 2 * max(0, board_w - 5.5); dyb = 9; dz = 4.5;
 
     bottom_piece();
     translate([-dx, 0, 0]) { end_piece(0); nails_end(); }
     translate([dx, 0, 0]) end_piece(box_len - board_t);
     translate([0, -dy, 0]) { side_piece(0); nails_side(); }
-    translate([0, dy, 0]) side_piece(box_w - board_t);
+    translate([0, dyb, 0]) side_piece(box_w - board_t);
     translate([0, 0, dz]) handle();
 
     // assembly guides
@@ -252,15 +255,15 @@ module exploded(s = 0.9) {
     }
     for (x = [board_t, box_len - board_t]) {
         translate([x, board_t - dy, board_t]) rotate(90) dashed(dy, 0.7);
-        translate([x, box_w - board_t, board_t]) rotate(90) dashed(dy, 0.7);
+        translate([x, box_w - board_t, board_t]) rotate(90) dashed(dyb, 0.7);
     }
 
     if (show_dims) {
         translate([box_len / 2, -dy - 0.05, board_w / 2]) rotate([90, 0, 0])
             label(str("SIDE  ", inch(box_len), " x ", inch(board_w)), s * 1.15, bold = true);
-        translate([box_len / 2, box_w + dy - board_t - 0.05, board_w * 0.6]) rotate([90, 0, 0])
+        translate([box_len / 2, box_w + dyb - board_t - 0.05, board_w * 0.6]) rotate([90, 0, 0])
             label("SIDE", s * 1.15, bold = true);
-        translate([box_len / 2, box_w * 0.56, board_t + 0.02])
+        translate([box_len / 2, box_w * 0.56 + max(0, board_w - 5.5) * 0.5, board_t + 0.02])
             label(str("BOTTOM  ", inch(bottom_len), " x ", inch(board_w)), s * 1.15, bold = true);
         translate([box_len + dx + 0.02, box_w / 2, shoulder_h * 0.62]) rotate([90, 0, 90]) {
             label("END", s * 1.15, bold = true);
@@ -302,7 +305,7 @@ module board_layout(s = 1.3) {
             label(str("waste ", inch(waste)), s * 0.8, h = "left", c = faint);
     }
     translate([0, board_w + 2.2, 0]) dim(stock_len, -2.2, s, up = 1.1,
-        txt = str("one 1x6 (actual ", inch(board_t), " x ", inch(board_w), "), ",
+        txt = str("one ", lumber, " (actual ", inch(board_t), " x ", inch(board_w), "), ",
                   inch(stock_len), " long, with ", inch(kerf), " allowed per saw cut"));
 }
 
@@ -382,7 +385,7 @@ module cut_table(s = 1.2) {
 
 // Cut plan: x 0..96, y 0..43
 module cutplan() {
-    translate([0, 33.5, 0]) board_layout();
+    translate([0, 33.5 - max(0, board_w - 5.5), 0]) board_layout();   // a wider board grows downward
     translate([5, 2.5, 0]) scale([1.7, 1.7, 1]) end_template();
     translate([34, 22, 0]) cut_table();
 }
@@ -390,13 +393,14 @@ module cutplan() {
 // The same drawings arranged to fill a letter page: x 0..96, y -5..53
 module cutplan_page() {
     translate([0, 43.5, 0]) board_layout();
+    tx = max(39, 8 + 2.6 * (board_w + 4.2) + 3);   // clear of the template's labels
     translate([8, 0, 0]) scale([2.6, 2.6, 1]) end_template();
-    translate([39, 27, 0]) scale([0.95, 0.95, 1]) cut_table();
+    translate([tx, 27, 0]) scale([1, 1, 1] * min(0.95, (96 - tx) / 60)) cut_table();
 }
 
 // Printable one-page sheet, x -6..102, y -4..80
 module sheet() {
-    translate([0, 76.5, 0]) label("TOOLBOX FROM 1x6 LUMBER", 2.4, h = "left", bold = true);
+    translate([0, 76.5, 0]) label(str("TOOLBOX FROM ", lumber, " LUMBER"), 2.4, h = "left", bold = true);
     translate([96, 76.5, 0])
         label(str("Overall: ", inch(box_len), " long x ", inch(box_w), " wide x ",
                   inch(end_h), " high"), 1.4, h = "right");
